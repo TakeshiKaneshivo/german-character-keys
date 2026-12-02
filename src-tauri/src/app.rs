@@ -228,16 +228,82 @@ fn tray_icon(runtime: &RuntimeState) -> Image<'static> {
     }
     #[cfg(windows)]
     {
-        if is_mapping_active(runtime) {
-            tauri::include_image!("icons/icon-enabled.png")
-        } else {
-            tauri::include_image!("icons/icon.png")
-        }
+        windows_tray_icon(windows_tray_icon_size(), is_mapping_active(runtime))
     }
     #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = runtime;
         tauri::include_image!("icons/icon.png")
+    }
+}
+
+#[cfg(windows)]
+fn windows_tray_icon_size() -> u32 {
+    use std::ptr::null;
+    use windows_sys::Win32::UI::{
+        HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
+        WindowsAndMessaging::{FindWindowW, GetSystemMetrics, SM_CXSMICON},
+    };
+
+    let taskbar_class: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
+    // Query the taskbar's DPI because the app window may be on another display.
+    let size = unsafe {
+        let taskbar = FindWindowW(taskbar_class.as_ptr(), null());
+        let dpi = GetDpiForWindow(taskbar);
+        if dpi == 0 {
+            GetSystemMetrics(SM_CXSMICON)
+        } else {
+            GetSystemMetricsForDpi(SM_CXSMICON, dpi)
+        }
+    };
+    if size > 0 {
+        size as u32
+    } else {
+        16
+    }
+}
+
+#[cfg(any(windows, test))]
+fn windows_tray_icon(size: u32, active: bool) -> Image<'static> {
+    // Keep an exact match when available and prefer downsampling between sizes.
+    let (disabled, enabled) = match size {
+        0..=16 => (
+            tauri::include_image!("icons/tray-windows-disabled-16.png"),
+            tauri::include_image!("icons/tray-windows-enabled-16.png"),
+        ),
+        17..=20 => (
+            tauri::include_image!("icons/tray-windows-disabled-20.png"),
+            tauri::include_image!("icons/tray-windows-enabled-20.png"),
+        ),
+        21..=24 => (
+            tauri::include_image!("icons/tray-windows-disabled-24.png"),
+            tauri::include_image!("icons/tray-windows-enabled-24.png"),
+        ),
+        25..=28 => (
+            tauri::include_image!("icons/tray-windows-disabled-28.png"),
+            tauri::include_image!("icons/tray-windows-enabled-28.png"),
+        ),
+        29..=32 => (
+            tauri::include_image!("icons/tray-windows-disabled-32.png"),
+            tauri::include_image!("icons/tray-windows-enabled-32.png"),
+        ),
+        33..=40 => (
+            tauri::include_image!("icons/tray-windows-disabled-40.png"),
+            tauri::include_image!("icons/tray-windows-enabled-40.png"),
+        ),
+        41..=48 => (
+            tauri::include_image!("icons/tray-windows-disabled-48.png"),
+            tauri::include_image!("icons/tray-windows-enabled-48.png"),
+        ),
+        _ => (
+            tauri::include_image!("icons/tray-windows-disabled-64.png"),
+            tauri::include_image!("icons/tray-windows-enabled-64.png"),
+        ),
+    };
+    if active {
+        enabled
+    } else {
+        disabled
     }
 }
 
@@ -588,11 +654,36 @@ async fn open_help_window(app: AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_hide_dock_icon, is_mapping_active, parse_shortcut};
+    use super::{apply_hide_dock_icon, is_mapping_active, parse_shortcut, windows_tray_icon};
     use crate::{
         keyboard::BackendStatus,
         state::{RuntimeState, SharedState},
     };
+
+    #[test]
+    fn windows_tray_icons_choose_a_native_size_for_both_states() {
+        for (requested, expected) in [
+            (16, 16),
+            (17, 20),
+            (20, 20),
+            (24, 24),
+            (28, 28),
+            (32, 32),
+            (40, 40),
+            (48, 48),
+            (56, 64),
+            (64, 64),
+            (80, 64),
+        ] {
+            let disabled = windows_tray_icon(requested, false);
+            let enabled = windows_tray_icon(requested, true);
+            for icon in [&disabled, &enabled] {
+                assert_eq!((icon.width(), icon.height()), (expected, expected));
+                assert_eq!(icon.rgba()[3], 0);
+            }
+            assert_ne!(disabled.rgba(), enabled.rgba());
+        }
+    }
 
     #[test]
     fn dock_preference_is_saved_and_restored_on_reload() {

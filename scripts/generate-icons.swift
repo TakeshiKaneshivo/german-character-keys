@@ -14,8 +14,8 @@ let publicImagesDirectory = URL(fileURLWithPath: CommandLine.arguments[4])
 let nsisDirectory = URL(fileURLWithPath: CommandLine.arguments[5])
 let mainIconSize = 512
 let whiteBackgroundNoiseAlphaCutoff = 8
-let trayInset1x = 1
-let trayInset2x = 2
+let traySupersampling = 8
+let windowsTraySizes = [16, 20, 24, 28, 32, 40, 48, 64]
 
 func loadImage(from url: URL) -> CGImage {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -127,35 +127,47 @@ func alphaBounds(_ context: CGContext, threshold: UInt8 = 8) -> CGRect {
     return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
 }
 
-func makeTrayIcon(source: CGImage, cropBounds: CGRect, size: Int, inset: Int) -> CGImage {
+func makeTrayIcon(source: CGImage, cropBounds: CGRect, size: Int) -> CGImage {
     guard let cropped = source.cropping(to: cropBounds) else {
         fatalError("unable to crop tray source")
     }
 
-    let context = makeContext(width: size, height: size)
-    context.clear(CGRect(x: 0, y: 0, width: size, height: size))
-    context.interpolationQuality = .high
+    let renderSize = size * traySupersampling
+    let render = makeContext(width: renderSize, height: renderSize)
+    render.clear(CGRect(x: 0, y: 0, width: renderSize, height: renderSize))
+    render.interpolationQuality = .high
 
-    let target = CGFloat(size - inset * 2)
+    let target = CGFloat(renderSize) * 16 / 18
     let scale = min(target / CGFloat(cropped.width), target / CGFloat(cropped.height))
     let drawSize = CGSize(
         width: CGFloat(cropped.width) * scale,
         height: CGFloat(cropped.height) * scale
     )
-    context.draw(cropped, in: CGRect(
-        x: (CGFloat(size) - drawSize.width) / 2,
-        y: (CGFloat(size) - drawSize.height) / 2,
+    render.draw(cropped, in: CGRect(
+        x: (CGFloat(renderSize) - drawSize.width) / 2,
+        y: (CGFloat(renderSize) - drawSize.height) / 2,
         width: drawSize.width,
         height: drawSize.height
     ))
 
-    // Template resources must contain black RGB values only; macOS uses alpha
-    // to tint them for the current menu-bar appearance.
+    // Average coverage across each target pixel so thin strokes survive downsampling.
+    // Black RGB also lets macOS tint the template for the menu-bar appearance.
+    let context = makeContext(width: size, height: size)
     let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
-    for index in stride(from: 0, to: size * size * 4, by: 4) {
-        pixels[index] = 0
-        pixels[index + 1] = 0
-        pixels[index + 2] = 0
+    let samples = render.data!.assumingMemoryBound(to: UInt8.self)
+    let samplesPerPixel = traySupersampling * traySupersampling
+    for y in 0..<size {
+        for x in 0..<size {
+            var alpha = 0
+            for row in 0..<traySupersampling {
+                let offset = (y * traySupersampling + row) * render.bytesPerRow + x * traySupersampling * 4
+                for column in 0..<traySupersampling {
+                    alpha += Int(samples[offset + column * 4 + 3])
+                }
+            }
+            let pixel = y * context.bytesPerRow + x * 4
+            pixels[pixel + 3] = UInt8((alpha + samplesPerPixel / 2) / samplesPerPixel)
+        }
     }
     return image(from: context)
 }
@@ -263,19 +275,17 @@ writePNG(disabledIcon, to: iconsDirectory.appendingPathComponent("icon.png"))
 writePNG(enabledIcon, to: iconsDirectory.appendingPathComponent("icon-enabled.png"))
 writePNG(disabledIcon, to: publicImagesDirectory.appendingPathComponent("german-character-keys-icon.png"))
 
-let disabledTray1x = makeTrayIcon(source: disabledIcon, cropBounds: disabledBounds, size: 18, inset: trayInset1x)
-let disabledTray2x = makeTrayIcon(source: disabledIcon, cropBounds: disabledBounds, size: 36, inset: trayInset2x)
-let enabledTray1x = makeTrayIcon(source: enabledIcon, cropBounds: enabledBounds, size: 18, inset: trayInset1x)
-let enabledTray2x = makeTrayIcon(source: enabledIcon, cropBounds: enabledBounds, size: 36, inset: trayInset2x)
+for (state, icon, bounds) in [("disabled", disabledIcon, disabledBounds), ("enabled", enabledIcon, enabledBounds)] {
+    let variants = [
+        (18, "tray-macos-\(state).png"),
+        (36, "tray-macos-\(state)@2x.png"),
+    ] + windowsTraySizes.map { ($0, "tray-windows-\(state)-\($0).png") }
 
-for (image, name) in [
-    (disabledTray1x, "tray-macos-disabled.png"),
-    (disabledTray2x, "tray-macos-disabled@2x.png"),
-    (enabledTray1x, "tray-macos-enabled.png"),
-    (enabledTray2x, "tray-macos-enabled@2x.png"),
-] {
-    validateTemplate(image, name: name)
-    writePNG(image, to: iconsDirectory.appendingPathComponent(name))
+    for (size, name) in variants {
+        let tray = makeTrayIcon(source: icon, cropBounds: bounds, size: size)
+        validateTemplate(tray, name: name)
+        writePNG(tray, to: iconsDirectory.appendingPathComponent(name))
+    }
 }
 
 let installerHeader = makeInstallerBitmap(width: 150, height: 57) { context in

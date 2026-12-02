@@ -18,5 +18,10 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
+    for state in ["disabled", "enabled"] {
+        for size in [16, 20, 24, 28, 32, 40, 48, 64] {
+            println!("cargo:rerun-if-changed=icons/tray-windows-{state}-{size}.png");
+        }
+    }
     tauri_build::build()
 }
