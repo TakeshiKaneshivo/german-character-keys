@@ -7,6 +7,7 @@ export type Status = {
   shortcut: string;
   platform: string;
   launch_at_login: boolean;
+  hide_dock_icon: boolean;
   backend_status: BackendStatus;
   message: string | null;
 };

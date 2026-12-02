@@ -19,7 +19,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 const AUTOSTART_ARG: &str = "--from-autostart";
 
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut app = tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {
@@ -46,25 +47,40 @@ pub fn run() {
             set_shortcut,
             reset_shortcut,
             set_launch_at_login,
+            set_hide_dock_icon,
             get_permission_status,
             refresh_permission,
             open_accessibility_settings,
             quit_app,
             open_help_window
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running application");
+        .build(tauri::generate_context!())
+        .expect("error while building application");
+    let config_dir = app.path().app_config_dir().expect("无法获取应用配置目录");
+    std::fs::create_dir_all(&config_dir)
+        .unwrap_or_else(|error| panic!("无法创建应用配置目录 {}: {error}", config_dir.display()));
+    let state = Arc::new(SharedState::load(config_dir.join("config.json")));
+    // Set the initial policy before macOS finishes launching the event loop.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(dock_activation_policy(
+        state.config.lock().unwrap().hide_dock_icon,
+    ));
+    app.manage(state);
+    app.run(|_, _| {});
+}
+
+#[cfg(target_os = "macos")]
+fn dock_activation_policy(hidden: bool) -> tauri::ActivationPolicy {
+    if hidden {
+        tauri::ActivationPolicy::Accessory
+    } else {
+        tauri::ActivationPolicy::Regular
+    }
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let launched_from_autostart = env::args().any(|arg| arg == AUTOSTART_ARG);
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("无法获取应用配置目录: {e}"))?;
-    std::fs::create_dir_all(&config_dir)
-        .map_err(|e| format!("无法创建应用配置目录 {}: {e}", config_dir.display()))?;
-    let state = Arc::new(SharedState::load(config_dir.join("config.json")));
+    let state = app.state::<Arc<SharedState>>().inner().clone();
     let backend: Arc<dyn KeyboardBackend> = Arc::from(create_backend(state.enabled.clone()));
     let permission = backend.permission_status();
     *state.accessibility_granted.lock().unwrap() = permission;
@@ -85,7 +101,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         set_backend_status(&state, backend.status(), None);
     }
 
-    app.manage(state.clone());
     app.manage(backend);
     let runtime = state.runtime();
     let menu = build_tray_menu(app, &runtime)?;
@@ -152,7 +167,7 @@ fn apply_window_material<R: Runtime>(window: &tauri::WebviewWindow<R>) {
 fn apply_main_window_size<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     #[cfg(target_os = "macos")]
     {
-        let size = Size::Logical(LogicalSize::new(560.0, 404.0));
+        let size = Size::Logical(LogicalSize::new(560.0, 370.0));
         let _ = window.set_size(size);
         let _ = window.set_min_size(Some(size));
     }
@@ -433,6 +448,69 @@ fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<OperationResult,
     Ok(result(&state, true, None))
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn apply_hide_dock_icon(
+    state: &SharedState,
+    enabled: bool,
+    mut apply_policy: impl FnMut(bool) -> Result<(), String>,
+) -> Result<OperationResult, String> {
+    let _operation = state.operation_lock.lock().map_err(|e| e.to_string())?;
+    let old_hidden = state
+        .config
+        .lock()
+        .map_err(|e| e.to_string())?
+        .hide_dock_icon;
+    if old_hidden == enabled {
+        return Ok(result(state, true, None));
+    }
+    if let Err(error) = apply_policy(enabled) {
+        return Ok(failure(state, error));
+    }
+    state
+        .config
+        .lock()
+        .map_err(|e| e.to_string())?
+        .hide_dock_icon = enabled;
+    if let Err(error) = state.save_locked() {
+        state
+            .config
+            .lock()
+            .map_err(|e| e.to_string())?
+            .hide_dock_icon = old_hidden;
+        let message = match apply_policy(old_hidden) {
+            Ok(()) => error,
+            Err(rollback_error) => format!("{error}; Dock 设置恢复失败: {rollback_error}"),
+        };
+        return Ok(failure(state, message));
+    }
+    Ok(result(state, true, None))
+}
+
+#[tauri::command]
+fn set_hide_dock_icon(app: AppHandle, enabled: bool) -> Result<OperationResult, String> {
+    let state = app.state::<Arc<SharedState>>();
+    #[cfg(target_os = "macos")]
+    {
+        let focused_window = app
+            .webview_windows()
+            .into_values()
+            .find(|window| window.is_focused().unwrap_or(false));
+        let operation = apply_hide_dock_icon(&state, enabled, |hidden| {
+            app.set_activation_policy(dock_activation_policy(hidden))
+                .map_err(|error| error.to_string())
+        });
+        if let Some(window) = focused_window {
+            let _ = window.set_focus();
+        }
+        operation
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = enabled;
+        Ok(failure(&state, "隐藏 Dock 图标仅适用于 macOS"))
+    }
+}
+
 #[tauri::command]
 fn get_permission_status(state: State<'_, Arc<SharedState>>) -> bool {
     *state.accessibility_granted.lock().unwrap()
@@ -510,8 +588,76 @@ async fn open_help_window(app: AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_mapping_active, parse_shortcut};
-    use crate::{keyboard::BackendStatus, state::RuntimeState};
+    use super::{apply_hide_dock_icon, is_mapping_active, parse_shortcut};
+    use crate::{
+        keyboard::BackendStatus,
+        state::{RuntimeState, SharedState},
+    };
+
+    #[test]
+    fn dock_preference_is_saved_and_restored_on_reload() {
+        let path = std::env::temp_dir().join(format!(
+            "german-character-keys-dock-{}.json",
+            std::process::id()
+        ));
+        let state = SharedState::load(path.clone());
+        let mut hidden = false;
+        for enabled in [true, false] {
+            let operation = apply_hide_dock_icon(&state, enabled, |next| {
+                hidden = next;
+                Ok(())
+            })
+            .unwrap();
+            assert!(operation.success);
+            assert_eq!(hidden, enabled);
+            assert_eq!(operation.status.hide_dock_icon, enabled);
+            assert_eq!(
+                SharedState::load(path.clone()).runtime().hide_dock_icon,
+                enabled
+            );
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn dock_policy_failure_preserves_the_previous_preference() {
+        let path = std::env::temp_dir().join(format!(
+            "german-character-keys-dock-policy-failure-{}.json",
+            std::process::id()
+        ));
+        let state = SharedState::load(path.clone());
+        let operation =
+            apply_hide_dock_icon(&state, true, |_| Err("policy failed".into())).unwrap();
+        assert!(!operation.success);
+        assert!(!operation.status.hide_dock_icon);
+        assert_eq!(operation.message.as_deref(), Some("policy failed"));
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn dock_save_failure_restores_the_previous_policy_and_preference() {
+        let directory = std::env::temp_dir().join(format!(
+            "german-character-keys-dock-save-failure-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.json");
+        let state = SharedState::load(path.clone());
+        // A directory at the destination makes the atomic config replacement fail.
+        std::fs::create_dir(&path).unwrap();
+        let mut policies = Vec::new();
+        let operation = apply_hide_dock_icon(&state, true, |hidden| {
+            policies.push(hidden);
+            Ok(())
+        })
+        .unwrap();
+        assert!(!operation.success);
+        assert!(!operation.status.hide_dock_icon);
+        assert_eq!(policies, [true, false]);
+        assert!(operation.message.is_some());
+        assert!(!path.with_extension("json.tmp").exists());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn parses_multi_modifier_shortcuts() {
@@ -538,6 +684,7 @@ mod tests {
             shortcut: "Ctrl+K".into(),
             platform: "test".into(),
             launch_at_login: false,
+            hide_dock_icon: false,
             backend_status: BackendStatus::Running,
             message: None,
         };

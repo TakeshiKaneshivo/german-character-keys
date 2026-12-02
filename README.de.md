@@ -41,9 +41,11 @@ Mit `Ctrl`, `Alt`, `Command`, `Option` oder `Windows` kombinierte Tasten bleiben
 4. Öffne den Shortcut-Editor, um das globale Tastenkürzel aufzuzeichnen oder zurückzusetzen.
 5. Ändere die Sprache über die Sprachschaltfläche.
 6. Wähle über die Darstellungsschaltfläche Hell, Nacht oder System.
-7. Öffne die Hilfe für das Tastaturbild und die vollständige Erklärung.
+7. Öffne das Dreipunktmenü oben rechts für „Bei Anmeldung starten“, „Dock-Symbol ausblenden“ (nur macOS) und die Hilfe mit Tastaturbild und Erklärung.
 
 Beim manuellen Start wird das Hauptfenster sofort angezeigt. Das Schließen des Hauptfensters blendet die App nur in die macOS-Menüleiste oder den Windows-Infobereich aus; sie wird nicht beendet. Über das Symbol lässt sich das Fenster wieder öffnen. Wenn der automatische Start bei der Anmeldung aktiviert ist, startet die App still im Hintergrund in der Menüleiste bzw. im Infobereich.
+
+„Bei Anmeldung starten“ und „Dock-Symbol ausblenden“ sind standardmäßig deaktiviert. Beide Einstellungen befinden sich im Dreipunktmenü; Änderungen gelten sofort und bleiben beim nächsten Start erhalten. Unter macOS entfernt das Ausblenden des Dock-Symbols die App auch aus Command+Tab, selbst bei geöffnetem Haupt- oder Hilfefenster. Über das Menüleistensymbol lassen sich das Fenster öffnen und die App beenden. Bereits gespeicherte Einstellungen bleiben bei einem Update erhalten.
 
 Auf macOS muss die App zuerst unter **Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen** erlaubt werden. Unter Windows ist keine zusätzliche Bedienungshilfe-Berechtigung erforderlich.
 

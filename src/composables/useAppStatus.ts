@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { getStatus, listenMappingState, refreshPermission, resetShortcut, setEnabled, setLaunchAtLogin, setShortcut } from "../tauri";
+import { getStatus, listenMappingState, refreshPermission, resetShortcut, setEnabled, setHideDockIcon, setLaunchAtLogin, setShortcut } from "../tauri";
 import type { OperationResult, Status } from "../types";
 
 export function useAppStatus() {
@@ -62,6 +62,7 @@ export function useAppStatus() {
     setShortcut: (value: string) => apply(() => setShortcut(value)),
     resetShortcut: () => apply(resetShortcut),
     setLaunchAtLogin: (value: boolean) => apply(() => setLaunchAtLogin(value)),
+    setHideDockIcon: (value: boolean) => apply(() => setHideDockIcon(value)),
     checkPermission: () => apply(refreshPermission),
     clearPermissionFeedback: () => { permissionFeedback.value = ""; },
   };

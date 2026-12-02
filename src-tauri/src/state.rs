@@ -13,6 +13,8 @@ pub struct AppConfig {
     pub enabled: bool,
     pub toggle_shortcut: String,
     pub launch_at_login: bool,
+    #[serde(default)]
+    pub hide_dock_icon: bool,
 }
 
 impl Default for AppConfig {
@@ -21,6 +23,7 @@ impl Default for AppConfig {
             enabled: false,
             toggle_shortcut: default_shortcut(),
             launch_at_login: false,
+            hide_dock_icon: false,
         }
     }
 }
@@ -41,6 +44,7 @@ pub struct RuntimeState {
     pub shortcut: String,
     pub platform: String,
     pub launch_at_login: bool,
+    pub hide_dock_icon: bool,
     pub backend_status: BackendStatus,
     pub message: Option<String>,
 }
@@ -124,6 +128,7 @@ impl SharedState {
             shortcut: config.toggle_shortcut.clone(),
             platform: std::env::consts::OS.to_string(),
             launch_at_login: config.launch_at_login,
+            hide_dock_icon: config.hide_dock_icon,
             backend_status: self
                 .backend_status
                 .lock()
@@ -177,6 +182,7 @@ mod tests {
         let config = AppConfig::default();
         assert!(!config.enabled);
         assert!(!config.launch_at_login);
+        assert!(!config.hide_dock_icon);
         assert_eq!(
             config.toggle_shortcut,
             if cfg!(target_os = "macos") {
@@ -185,6 +191,18 @@ mod tests {
                 "Ctrl+K"
             }
         );
+    }
+
+    #[test]
+    fn legacy_config_preserves_settings_and_defaults_to_visible_dock() {
+        let config: AppConfig = serde_json::from_str(
+            r#"{"enabled":true,"toggle_shortcut":"Alt+Shift+K","launch_at_login":true}"#,
+        )
+        .unwrap();
+        assert!(config.enabled);
+        assert!(config.launch_at_login);
+        assert_eq!(config.toggle_shortcut, "Alt+Shift+K");
+        assert!(!config.hide_dock_icon);
     }
 
     #[test]

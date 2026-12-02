@@ -12,7 +12,7 @@ export type TranslationKey =
   | "statusOn" | "statusOff" | "statusEnabled" | "statusDisabled" | "statusEnabledFull" | "statusDisabledFull"
   | "shortcutKicker" | "globalShortcut" | "globalShortcutFull" | "shortcutDescription" | "shortcutDescriptionFull" | "save" | "reset" | "shortcutHint" | "shortcutHintFull"
   | "shortcutRegistered" | "shortcutUnavailable" | "mappingKicker" | "currentMapping" | "mappingCount"
-  | "permissionTitle" | "permissionDescription" | "permissionInstruction" | "openSettings" | "refreshPermission" | "quitApp" | "autoLaunch"
+  | "permissionTitle" | "permissionDescription" | "permissionInstruction" | "openSettings" | "refreshPermission" | "quitApp" | "autoLaunch" | "hideDockIcon"
   | "helpTitle" | "helpSubtitle" | "helpKeyboardKicker" | "helpKeyboardTitle" | "helpKeyboardDescription"
   | "helpKeyboardCaption" | "helpMappingKicker" | "helpMappingTitle" | "helpShiftUpper" | "helpNote"
   | "languageSimplified" | "languageTraditional" | "languageEnglish" | "languageGerman"
@@ -22,6 +22,7 @@ type TranslationTable = Record<TranslationKey, string>;
 
 export const translations: Record<Language, TranslationTable> = {
   "zh-CN": {
+    hideDockIcon: "隐藏 Dock 图标",
     brandEyebrow: "GERMAN CHARACTER KEYS", appTitle: "美式键盘德语字符键（ÄÖÜß）", appSubtitle: "在美式键盘上输入德语字符",
     languageMenuLabel: "选择语言", themeMenuLabel: "选择皮肤", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "夜间", closeHelp: "关闭帮助窗口", moreMenuLabel: "打开更多菜单", helpMenuItem: "帮助", toggleMappingLabel: "启用或关闭德语辅助映射", shortcutAriaLabel: "全局快捷键，点击后按下组合键录制",
     statusOn: "开启", statusOff: "关闭", statusEnabled: "映射已开启", statusDisabled: "映射已关闭", statusEnabledFull: "四个美式键位正在输出德语字符。", statusDisabledFull: "开启后，四个美式键位会输出德语字符。",
@@ -34,6 +35,7 @@ export const translations: Record<Language, TranslationTable> = {
     recording: "按下组合键…", requiresModifier: "请至少使用一个修饰键，例如 Ctrl、Alt、Shift 或 Command。", recorded: "快捷键已记录并保存。", saveRecorded: "请按下至少包含一个修饰键的组合键。", noShortcut: "请先录制一个快捷键。", unknownKey: "无法识别按键：{key}",
   },
   "zh-TW": {
+    hideDockIcon: "隱藏 Dock 圖示",
     brandEyebrow: "GERMAN CHARACTER KEYS", appTitle: "美式鍵盤德語字元鍵（ÄÖÜß）", appSubtitle: "在美式鍵盤上輸入德語字元",
     languageMenuLabel: "選擇語言", themeMenuLabel: "選擇主題", themeSystem: "跟隨系統", themeLight: "淺色", themeDark: "夜間", closeHelp: "關閉說明視窗", moreMenuLabel: "開啟更多選單", helpMenuItem: "說明", toggleMappingLabel: "啟用或關閉德語輔助映射", shortcutAriaLabel: "全域快速鍵，點擊後按下組合鍵錄製",
     statusOn: "開啟", statusOff: "關閉", statusEnabled: "映射已開啟", statusDisabled: "映射已關閉", statusEnabledFull: "四個美式鍵位正在輸出德語字元。", statusDisabledFull: "開啟後，四個美式鍵位會輸出德語字元。",
@@ -46,6 +48,7 @@ export const translations: Record<Language, TranslationTable> = {
     recording: "按下組合鍵…", requiresModifier: "請至少使用一個修飾鍵，例如 Ctrl、Alt、Shift 或 Command。", recorded: "快速鍵已記錄並儲存。", saveRecorded: "請按下至少包含一個修飾鍵的組合鍵。", noShortcut: "請先錄製一個快速鍵。", unknownKey: "無法識別按鍵：{key}",
   },
   en: {
+    hideDockIcon: "Hide Dock icon",
     brandEyebrow: "GERMAN CHARACTER KEYS", appTitle: "German Character Keys (ÄÖÜß)", appSubtitle: "Type German characters on a US keyboard",
     languageMenuLabel: "Choose language", themeMenuLabel: "Choose theme", themeSystem: "System", themeLight: "Light", themeDark: "Night", closeHelp: "Close help window", moreMenuLabel: "Open more menu", helpMenuItem: "Help", toggleMappingLabel: "Enable or disable German character mapping", shortcutAriaLabel: "Global shortcut; click and press a key combination to record it",
     statusOn: "On", statusOff: "Off", statusEnabled: "Mapping on", statusDisabled: "Mapping off", statusEnabledFull: "The four mapped keys are outputting German characters.", statusDisabledFull: "Turn this on to output German characters from four ANSI keys.",
@@ -58,6 +61,7 @@ export const translations: Record<Language, TranslationTable> = {
     recording: "Press a shortcut…", requiresModifier: "Use at least one modifier such as Ctrl, Alt, Shift, or Command.", recorded: "Shortcut recorded and saved.", saveRecorded: "Press a combination containing at least one modifier.", noShortcut: "Record a shortcut first.", unknownKey: "Unrecognized key: {key}",
   },
   de: {
+    hideDockIcon: "Dock-Symbol ausblenden",
     brandEyebrow: "GERMAN CHARACTER KEYS", appTitle: "Deutsche Zeichentasten (ÄÖÜß)", appSubtitle: "Deutsche Zeichen auf einer US-Tastatur eingeben",
     languageMenuLabel: "Sprache auswählen", themeMenuLabel: "Design auswählen", themeSystem: "System", themeLight: "Hell", themeDark: "Nacht", closeHelp: "Hilfe schließen", moreMenuLabel: "Weitere Optionen öffnen", helpMenuItem: "Hilfe", toggleMappingLabel: "Deutsche Zeichen-Zuordnung ein- oder ausschalten", shortcutAriaLabel: "Globale Tastenkombination; klicken und Kombination drücken, um sie aufzuzeichnen",
     statusOn: "Ein", statusOff: "Aus", statusEnabled: "Mapping aktiv", statusDisabled: "Mapping aus", statusEnabledFull: "Die vier zugeordneten Tasten geben deutsche Zeichen aus.", statusDisabledFull: "Aktivieren, um deutsche Zeichen über vier ANSI-Tasten einzugeben.",

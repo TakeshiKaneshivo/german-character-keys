@@ -41,9 +41,11 @@ Keys used with `Ctrl`, `Alt`, `Command`, `Option`, or `Windows` are left unchang
 4. Open the shortcut editor to record or reset the global toggle shortcut.
 5. Use the language button to change the interface language.
 6. Use the appearance button to choose Light, Night, or Follow System.
-7. Open Help for the keyboard diagram and a complete mapping explanation.
+7. Open the three-dot menu in the top-right corner for Launch at login, Hide Dock icon (macOS only), and Help with the keyboard diagram and mapping explanation.
 
 When launched manually, the main window opens immediately. Closing the main window hides the app in the macOS menu bar or Windows system tray without quitting it; click the tray icon to reopen it. If launch at login is enabled, the app starts quietly in the menu bar or system tray.
+
+Launch at login and Hide Dock icon are both off by default. Change them in the three-dot menu; changes take effect immediately and are saved for the next launch. On macOS, hiding the Dock icon also removes the app from Command+Tab, including while the main or help window is open. The menu bar icon remains available to open the window or quit. Existing saved preferences are preserved when upgrading.
 
 On macOS, grant the app permission in **System Settings > Privacy & Security > Accessibility** before enabling mapping. Windows does not require an additional accessibility permission for the keyboard hook.
 
